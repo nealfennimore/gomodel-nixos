@@ -33,6 +33,8 @@ let
   configLink = if cfg.configFile != null then cfg.configFile else "/etc/gomodel/config.yaml";
 in
 {
+  imports = [ ./routing.nix ];
+
   options.services.gomodel = {
     enable = lib.mkEnableOption "GoModel, an OpenAI-compatible AI gateway";
 

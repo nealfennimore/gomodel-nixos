@@ -115,6 +115,55 @@ Then configure the service:
 | `redis.createLocally` | `false` | Starts a local Redis on a Unix socket and sets `REDIS_URL`. |
 | `disableVersionCheck` | `true` | Sets `GOMODEL_VERSION_CHECK_ENABLED=false`. Nix controls the updates. |
 
+### Intelligent routing
+
+The routing options require the `gomodel-routing` package. This example uses the flake's overlay to get that package from `pkgs`.
+
+```nix
+{
+  services.gomodel = {
+    package = pkgs.gomodel-routing;
+    routing.smart.routes.chat = {
+      easy = "openai/gpt-5.4-mini";
+      hard = "hard-chat";
+    };
+    routing.adaptive.objective = "balanced";
+    settings.virtual_models = [
+      {
+        source = "decision_virtual_model";
+        target = "kev/kev-9b";
+      }
+      {
+        source = "hard-chat";
+        strategy = "adaptive";
+        targets = [
+          { model = "openai/gpt-5.4"; }
+          { model = "anthropic/claude-sonnet-4-6"; }
+        ];
+      }
+    ];
+  };
+}
+```
+
+The example assumes that the service configuration defines the `openai`, `anthropic`, and `kev` providers. The classifier calls the `decision_virtual_model` alias.
+
+| Option under `services.gomodel.routing` | Default | Environment variable |
+| --- | --- | --- |
+| `smart.enable` | `true` | `PRO_SMART_ROUTING_ENABLED` |
+| `smart.routes` | `{}` | `PRO_SMART_ROUTING_ROUTES` |
+| `smart.threshold` | `4` | `PRO_SMART_ROUTING_THRESHOLD` |
+| `smart.sessionTTL` | `"30m"` | `PRO_SMART_ROUTING_SESSION_TTL` |
+| `smart.kevModel` | `"decision_virtual_model"` | `PRO_SMART_ROUTING_KEV_MODEL` |
+| `smart.kevTimeout` | Gateway default | `PRO_SMART_ROUTING_KEV_TIMEOUT` |
+| `adaptive.enable` | `true` | `PRO_ROUTING_ENABLED` |
+| `adaptive.objective` | `"balanced"` | `PRO_ROUTING_OBJECTIVE` |
+| `adaptive.minWeightFraction` | `0.05` | `PRO_ROUTING_MIN_WEIGHT_FRACTION` |
+| `adaptive.cooldownBase` | `"30s"` | `PRO_ROUTING_COOLDOWN_BASE` |
+| `adaptive.cooldownMax` | `"5m"` | `PRO_ROUTING_COOLDOWN_MAX` |
+| `adaptive.warmCacheWeight` | `8` | `PRO_ROUTING_WARM_CACHE_WEIGHT` |
+| `adaptive.warmCacheTTL` | `"10m"` | `PRO_ROUTING_WARM_CACHE_TTL` |
+
 ### Secrets
 
 Do not put secrets in `settings` or `environment`. Nix writes these values to the Nix store, and all users can read the store.

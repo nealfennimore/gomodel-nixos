@@ -3,12 +3,18 @@
 #   nix build .#checks.x86_64-linux.nixos-test -L
 #
 # Node "sqlite" uses the defaults (SQLite in the state directory) and routes a
-# chat completion to a mock OpenAI-compatible provider. Node "postgres" uses
-# the local PostgreSQL database and Redis cache options.
+# chat completion to a mock OpenAI-compatible provider. It also tests smart
+# tiers with a mock Kev endpoint and adaptive routing with two targets.
+# Node "postgres" uses the local PostgreSQL database and Redis cache options.
 { pkgs, nixosModule }:
 
 let
   mockPort = 9999;
+  mockOpenAI = {
+    type = "openai";
+    base_url = "http://127.0.0.1:${toString mockPort}/v1";
+    api_key = "\${file:/run/credentials/gomodel.service/openai}";
+  };
 
   mockProvider = {
     systemd.services.mock-provider = {
@@ -32,11 +38,7 @@ let
       environment.GOMODEL_OFFLINE = "true";
       environmentFiles = [ "/etc/gomodel-test.env" ];
       credentials.openai = "/etc/gomodel-test-openai-key";
-      settings.providers.openai = {
-        type = "openai";
-        base_url = "http://127.0.0.1:${toString mockPort}/v1";
-        api_key = "\${file:/run/credentials/gomodel.service/openai}";
-      };
+      settings.providers.openai = mockOpenAI;
     };
     # Test secrets only. Real deployments use sops-nix, agenix or similar.
     environment.etc."gomodel-test.env".text = "GOMODEL_MASTER_KEY=test-master-key\n";
@@ -49,8 +51,53 @@ pkgs.testers.runNixOSTest {
   nodes = {
     sqlite = {
       imports = [ common ];
-      services.gomodel.metrics.enable = true;
-      services.gomodel.encryption.keyFile = "/etc/gomodel-test-encryption-key";
+      services.gomodel = {
+        package = pkgs.gomodel-routing;
+        metrics.enable = true;
+        encryption.keyFile = "/etc/gomodel-test-encryption-key";
+        routing = {
+          smart.routes.smart-chat = {
+            easy = "openai/mock-model";
+            hard = "adaptive-chat";
+          };
+          adaptive = {
+            objective = "latency";
+            cooldownBase = "1m";
+          };
+        };
+        settings = {
+          providers = {
+            openai.models = [ "mock-model" ];
+            secondary = mockOpenAI // {
+              models = [ "mock-alt" ];
+            };
+            kev = {
+              type = "jev";
+              base_url = "http://127.0.0.1:${toString mockPort}";
+              models = [ "mock-kev" ];
+            };
+          };
+          virtual_models = [
+            {
+              source = "smart-chat";
+              target = "openai/mock-model";
+            }
+            {
+              source = "decision_virtual_model";
+              target = "kev/mock-kev";
+            }
+            {
+              source = "adaptive-chat";
+              strategy = "adaptive";
+              failover = false;
+              targets = [
+                { model = "openai/mock-model"; }
+                { model = "secondary/mock-alt"; }
+              ];
+            }
+          ];
+        };
+      };
       environment.etc."gomodel-test-encryption-key".text = "test-encryption-key-not-for-production";
     };
 
@@ -68,12 +115,46 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    from shlex import quote
 
     AUTH = "-H 'Authorization: Bearer test-master-key'"
     CHAT = (
       "-H 'Content-Type: application/json' "
       "-d '{\"model\":\"mock-model\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}'"
     )
+    MOCK_STATE = "http://127.0.0.1:${toString mockPort}/test/state"
+    JSON_HEADER = "-H 'Content-Type: application/json'"
+
+    def set_mock(**state):
+        sqlite.succeed(f"curl -sf -X PUT {JSON_HEADER} -d {quote(json.dumps(state))} {MOCK_STATE}")
+
+    def kev_calls():
+        return json.loads(sqlite.succeed(f"curl -sf {MOCK_STATE}"))["kev_calls"]
+
+    def chat(model, content, headers=None, **params):
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": content}],
+            **params,
+        }
+        options = " ".join(f"-H {quote(f'{name}: {value}')}" for name, value in (headers or {}).items())
+        out = sqlite.succeed(
+            f"curl -sS -D - {AUTH} {JSON_HEADER} {options} -d {quote(json.dumps(payload))} "
+            "http://127.0.0.1:8080/v1/chat/completions"
+        )
+        head, body = out.replace("\r\n", "\n").split("\n\n", 1)
+        status_line, *fields = head.splitlines()
+        status = int(status_line.split()[1])
+        headers = dict(field.split(":", 1) for field in fields)
+        response_headers = {name.lower(): value.strip() for name, value in headers.items()}
+        return status, response_headers, json.loads(body)
+
+    def check_tier(content, tier, target, headers=None, min_score=0, **params):
+        status, response, body = chat("smart-chat", content, headers, **params)
+        assert status == 200, body
+        assert response["x-gomodel-pro-tier"] == tier, response
+        assert response["x-gomodel-pro-tier-target"] == target, response
+        assert int(response["x-gomodel-pro-tier-score"]) >= min_score, response
 
     # Never pipe into `grep -q`: it exits at the first match, and the writer
     # then fails under pipefail (curl exits with code 23).
@@ -119,6 +200,48 @@ pkgs.testers.runNixOSTest {
         # Metrics are public: no master key on this request.
         metrics = sqlite.succeed("curl -sf http://127.0.0.1:8080/metrics")
         assert any(line.startswith("gomodel_") for line in metrics.splitlines()), metrics[:2000]
+
+    with subtest("Kev selects a tier through its virtual model"):
+        check_tier("Hello", "easy", "openai/mock-model")
+        set_mock(kev_probability=0.95)
+        check_tier("Hello", "hard", "adaptive-chat")
+        assert kev_calls() == ["mock-kev", "mock-kev"], kev_calls()
+
+    with subtest("Override headers, score fallback, and tier pins"):
+        set_mock(kev_probability=0.05)
+        session = {"X-Session-Id": "tier-test"}
+        check_tier("Hello", "easy", "openai/mock-model", session)
+        count = len(kev_calls())
+        check_tier("Hello", "hard", "adaptive-chat", session, reasoning_effort="medium")
+        check_tier("Hello", "easy", "openai/mock-model", {**session, "X-GoModel-Tier": "easy"})
+        status, response, body = chat("smart-chat", "Hello", {**session, "X-GoModel-Smart-Routing": "off"})
+        assert status == 200 and body["model"] == "mock-model", body
+        assert "x-gomodel-pro-tier" not in response, response
+        assert len(kev_calls()) == count, kev_calls()
+        check_tier("Thanks", "hard", "adaptive-chat", session)
+
+        set_mock(kev_probability=None)
+        check_tier("Find the root cause", "hard", "adaptive-chat", min_score=4)
+        check_tier("Hello", "easy", "openai/mock-model")
+
+    with subtest("Adaptive routing retains a healthy pin and releases a cooling target"):
+        session = {"X-Session-Id": "adaptive-test"}
+        status, _, body = chat("adaptive-chat", "Hello", session)
+        assert status == 200, body
+        initial_model = body["model"]
+        assert initial_model in ("mock-model", "mock-alt"), body
+        status, _, body = chat("adaptive-chat", "Hello again", session)
+        assert status == 200 and body["model"] == initial_model, body
+        set_mock(rate_limited_model=initial_model)
+        status, _, body = chat("adaptive-chat", "Continue", session)
+        assert status == 429, body
+        set_mock(rate_limited_model=None)
+        status, _, body = chat("adaptive-chat", "Continue again", session)
+        assert status == 200 and body["model"] != initial_model, body
+
+        metrics = sqlite.succeed("curl -sf http://127.0.0.1:8080/metrics")
+        assert "gomodel_pro_smartroute_" in metrics
+        assert 'gomodel_pro_routing_session_affinity_total{outcome="released"} 1' in metrics
 
     with subtest("PostgreSQL storage and Redis cache"):
         check_gateway(postgres, 8081)
