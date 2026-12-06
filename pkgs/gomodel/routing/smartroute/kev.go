@@ -64,7 +64,10 @@ func askKev(ctx context.Context, decisions pluginapi.Decisions, model string, in
 	if answer.Refused() {
 		return 0, errKevRefused
 	}
-	if answer.Probability < 0 || answer.Probability > 1 {
+	if answer.Type != string(pluginapi.QuestionPredicate) {
+		return 0, fmt.Errorf("kev answered a %q question, not a predicate", answer.Type)
+	}
+	if !(answer.Probability >= 0 && answer.Probability <= 1) {
 		return 0, fmt.Errorf("kev probability %v is outside 0 to 1", answer.Probability)
 	}
 	return answer.Probability, nil

@@ -309,9 +309,15 @@ func (s *Selector) OnAttemptEnd(o ext.RouteOutcome) {
 			s.warm[warmKey(o.Source, o.SessionID)] = warmEntry{target: qualified, expires: now.Add(s.cfg.WarmCacheTTL)}
 		}
 	case resultRateLimited:
+		t.failures = 0
 		s.cooldown(t, qualified, "rate_limited", s.backoff(t), now)
 	case resultAuth, resultNotFound:
+		t.failures = 0
 		s.cooldown(t, qualified, string(result), s.cfg.CooldownMax, now)
+	case resultClientError:
+		// The target answered correctly, so the run of consecutive server or
+		// network failures ends here.
+		t.failures = 0
 	case resultServerError, resultNetwork:
 		s.sample(t, o.Duration, now)
 		t.failures++
@@ -338,7 +344,11 @@ func (s *Selector) backoff(t *target) time.Duration {
 }
 
 func (s *Selector) cooldown(t *target, qualified, reason string, d time.Duration, now time.Time) {
-	t.cooldownUntil = now.Add(d)
+	// A shorter cooldown never cuts an active longer one short: a 429 that
+	// ends after a 401 must keep the 401 deadline.
+	if until := now.Add(d); until.After(t.cooldownUntil) {
+		t.cooldownUntil = until
+	}
 	t.level++
 	if s.metrics != nil {
 		s.metrics.Cooldowns.WithLabelValues(qualified, reason).Inc()

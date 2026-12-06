@@ -100,6 +100,8 @@ func TestCooldowns(t *testing.T) {
 		{"two 5xx do not", []int{500, 502}, 0},
 		{"a success resets the 5xx run", []int{500, 502, 200, 500}, 0},
 		{"400 is the client's fault", []int{400, 400, 400, 422}, 0},
+		{"a 400 resets the 5xx run", []int{500, 400, 500, 400, 500}, 0},
+		{"a later 429 keeps the 401 deadline", []int{401, 429}, 5 * time.Minute},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

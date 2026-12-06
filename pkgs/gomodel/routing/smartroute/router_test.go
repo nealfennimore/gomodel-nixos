@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ type fakeKev struct {
 	probability float64
 	err         error
 	refuse      bool
+	answerType  string
 	delay       time.Duration
 	models      []string
 	inputs      []string
@@ -55,8 +57,12 @@ func (f *fakeKev) Decide(ctx context.Context, req pluginapi.DecisionRequest) (*p
 	if f.refuse {
 		return &pluginapi.DecisionResult{Answers: []pluginapi.Answer{{Type: pluginapi.AnswerRefusal}}}, nil
 	}
+	answerType := f.answerType
+	if answerType == "" {
+		answerType = string(pluginapi.QuestionPredicate)
+	}
 	return &pluginapi.DecisionResult{Answers: []pluginapi.Answer{{
-		Name: "hard_tier", Type: string(pluginapi.QuestionPredicate), Probability: f.probability,
+		Name: "hard_tier", Type: answerType, Probability: f.probability,
 	}}}, nil
 }
 
@@ -152,6 +158,10 @@ func TestRewriteFallsBackToScore(t *testing.T) {
 		{"refusal", &fakeKev{refuse: true}, "refusal"},
 		{"timeout", &fakeKev{delay: time.Second}, "timeout"},
 		{"unavailable", nil, "unavailable"},
+		// A non-predicate answer has a zero Probability; it must not pick easy.
+		{"choice answer", &fakeKev{answerType: "choice"}, "error"},
+		{"probability out of range", &fakeKev{probability: 1.5}, "error"},
+		{"NaN probability", &fakeKev{probability: math.NaN()}, "error"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
