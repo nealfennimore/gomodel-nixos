@@ -5,14 +5,16 @@ let
   inherit (cfg.routing) smart adaptive;
   inherit (lib.types) nonEmptyStr;
 
-  setting = type: default: description: lib.mkOption { inherit type default description; };
+  setting =
+    type: default: description:
+    lib.mkOption { inherit type default description; };
 in
 {
   options.services.gomodel.routing = {
     smart = {
       enable = setting lib.types.bool true "Enable smart tier selection for configured aliases.";
-      routes = setting (
-        lib.types.attrsOf (lib.types.submodule {
+      routes = setting (lib.types.attrsOf (
+        lib.types.submodule {
           options = {
             easy = lib.mkOption {
               type = nonEmptyStr;
@@ -23,30 +25,40 @@ in
               description = "Model for the hard tier.";
             };
           };
-        })
-      ) { } "Map requested aliases to easy and hard models.";
+        }
+      )) { } "Map requested aliases to easy and hard models.";
       threshold = setting lib.types.int 4 "Minimum deterministic score for the hard tier if Kev fails.";
-      sessionTTL = setting nonEmptyStr "30m" "Time that a smart tier pin stays active after the last session request.";
+      sessionTTL =
+        setting nonEmptyStr "30m"
+          "Time that a smart tier pin stays active after the last session request.";
       kevModel = setting nonEmptyStr "decision_virtual_model" "Virtual model for Kev decisions.";
-      kevTimeout = setting (lib.types.nullOr nonEmptyStr) null "Time limit for a Kev decision. The gateway sets the default.";
+      kevTimeout =
+        setting (lib.types.nullOr nonEmptyStr) null
+          "Time limit for a Kev decision. The gateway sets the default.";
     };
 
     adaptive = {
-      enable = setting lib.types.bool true "Enable the selector for virtual models with `strategy: adaptive`.";
-      objective = setting (
-        lib.types.enum [
-          "balanced"
-          "cost"
-          "latency"
-        ]
-      ) "balanced" "Objective for adaptive target selection.";
-      minWeightFraction = setting (
-        lib.types.addCheck lib.types.number (value: value >= 0 && value <= 0.5)
-      ) 0.05 "Minimum weight of an available target as a fraction of the largest weight.";
-      cooldownBase = setting nonEmptyStr "30s" "Initial cooldown after a rate limit or repeated failures.";
+      enable =
+        setting lib.types.bool true
+          "Enable the selector for virtual models with `strategy: adaptive`.";
+      objective = setting (lib.types.enum [
+        "balanced"
+        "cost"
+        "latency"
+      ]) "balanced" "Objective for adaptive target selection.";
+      minWeightFraction = setting (lib.types.addCheck lib.types.number (
+        value: value >= 0 && value <= 0.5
+      )) 0.05 "Minimum weight of an available target as a fraction of the largest weight.";
+      cooldownBase =
+        setting nonEmptyStr "30s"
+          "Initial cooldown after a rate limit or repeated failures.";
       cooldownMax = setting nonEmptyStr "5m" "Maximum cooldown for a target.";
-      warmCacheWeight = setting lib.types.number 8 "Weight multiplier for the target with a warm session cache.";
-      warmCacheTTL = setting nonEmptyStr "10m" "Time that a target keeps its session cache weight multiplier.";
+      warmCacheWeight =
+        setting lib.types.number 8
+          "Weight multiplier for the target with a warm session cache.";
+      warmCacheTTL =
+        setting nonEmptyStr "10m"
+          "Time that a target keeps its session cache weight multiplier.";
     };
   };
 
