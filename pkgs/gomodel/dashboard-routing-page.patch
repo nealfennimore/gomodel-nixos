@@ -1,0 +1,773 @@
+diff --git dA/messages/de.json dB/messages/de.json
+index a02a170..67a9411 100644
+--- dA/messages/de.json
++++ dB/messages/de.json
+@@ -2193,5 +2193,49 @@
+   "providers_not_billable": "Nicht abrechenbar",
+   "providers_not_billable_title": "Nutzung wird erfasst, aber mit 0 $ abgerechnet und nicht auf Nutzerpfad- oder Label-Budgets angerechnet",
+   "usage_not_billable": "nicht abrechenbar",
+-  "usage_not_billable_help": "Von einem nicht abrechenbaren Anbieter bedient: erfasst und bepreist, aber mit 0 $ abgerechnet und nicht auf Nutzerpfad- oder Label-Budgets angerechnet"
++  "usage_not_billable_help": "Von einem nicht abrechenbaren Anbieter bedient: erfasst und bepreist, aber mit 0 $ abgerechnet und nicht auf Nutzerpfad- oder Label-Budgets angerechnet",
++  "navigation_routing": "Routing",
++  "routing_title": "Routing",
++  "routing_refresh": "Aktualisieren",
++  "routing_load_failed": "Der Routing-Status konnte nicht geladen werden.",
++  "routing_auto_refresh": "Wird alle 10 Sekunden aktualisiert.",
++  "routing_not_active": "In diesem Gateway nicht aktiv",
++  "routing_state_on": "An",
++  "routing_state_off": "Aus",
++  "routing_smart_title": "Smart-Stufen",
++  "routing_smart_no_routes": "Es sind keine Smart-Stufen-Routen konfiguriert.",
++  "routing_col_alias": "Alias",
++  "routing_col_easy": "Einfach",
++  "routing_col_hard": "Schwer",
++  "routing_col_source": "Quelle",
++  "routing_source_nixos": "NixOS",
++  "routing_threshold": "Score-Schwelle",
++  "routing_kev_model": "Kev-Modell",
++  "routing_kev_threshold": "Kev-Schwelle",
++  "routing_kev_timeout": "Kev-Zeitlimit",
++  "routing_session_ttl": "TTL der Sitzungsbindung",
++  "routing_live_pins": "Aktive Sitzungsbindungen",
++  "routing_adaptive_title": "Adaptives Routing",
++  "routing_objective": "Ziel",
++  "routing_min_weight": "Mindestgewicht",
++  "routing_cooldown_base": "Basis-Abkühlzeit",
++  "routing_cooldown_max": "Maximale Abkühlzeit",
++  "routing_warm_cache_weight": "Gewicht für warmen Cache",
++  "routing_warm_cache_ttl": "TTL für warmen Cache",
++  "routing_no_virtual_models": "Noch kein adaptives virtuelles Modell hat Verkehr. Ein virtuelles Modell erscheint hier nach seiner ersten Anfrage.",
++  "routing_last_selected": "Zuletzt gewählt: {target} ({reason}) um {time}",
++  "routing_col_target": "Ziel",
++  "routing_col_weight": "Gewicht",
++  "routing_col_latency": "Latenz (ms)",
++  "routing_col_inflight": "Laufend",
++  "routing_col_failures": "Fehler",
++  "routing_col_cooldown": "Status",
++  "routing_cooling": "Abkühlung, noch {seconds} s",
++  "routing_ready": "Bereit",
++  "routing_settings_title": "Routing-Schalter",
++  "routing_col_setting": "Einstellung",
++  "routing_col_value": "Wert",
++  "routing_settings_note": "Ändern Sie diese Schalter auf der Seite Einstellungen. Ein von NixOS gesetzter Schalter ist gesperrt.",
++  "routing_open_settings": "Einstellungen öffnen",
++  "routing_milliseconds": "{value} ms"
+ }
+diff --git dA/messages/en.json dB/messages/en.json
+index 600c2d2..3f31823 100644
+--- dA/messages/en.json
++++ dB/messages/en.json
+@@ -2193,5 +2193,49 @@
+   "providers_not_billable": "Not billable",
+   "providers_not_billable_title": "Usage is tracked but billed at $0 and not counted against user-path or label budgets",
+   "usage_not_billable": "not billable",
+-  "usage_not_billable_help": "Served by a non-billable provider: tracked and priced, but billed at $0 and not counted against user-path or label budgets"
++  "usage_not_billable_help": "Served by a non-billable provider: tracked and priced, but billed at $0 and not counted against user-path or label budgets",
++  "navigation_routing": "Routing",
++  "routing_title": "Routing",
++  "routing_refresh": "Refresh",
++  "routing_load_failed": "Unable to load the routing status.",
++  "routing_auto_refresh": "Refreshes every 10 seconds.",
++  "routing_not_active": "Not active in this gateway",
++  "routing_state_on": "On",
++  "routing_state_off": "Off",
++  "routing_smart_title": "Smart tiers",
++  "routing_smart_no_routes": "No smart tier routes are configured.",
++  "routing_col_alias": "Alias",
++  "routing_col_easy": "Easy",
++  "routing_col_hard": "Hard",
++  "routing_col_source": "Source",
++  "routing_source_nixos": "NixOS",
++  "routing_threshold": "Score threshold",
++  "routing_kev_model": "Kev model",
++  "routing_kev_threshold": "Kev threshold",
++  "routing_kev_timeout": "Kev timeout",
++  "routing_session_ttl": "Session pin TTL",
++  "routing_live_pins": "Live session pins",
++  "routing_adaptive_title": "Adaptive routing",
++  "routing_objective": "Objective",
++  "routing_min_weight": "Minimum weight",
++  "routing_cooldown_base": "Cooldown base",
++  "routing_cooldown_max": "Cooldown maximum",
++  "routing_warm_cache_weight": "Warm cache weight",
++  "routing_warm_cache_ttl": "Warm cache TTL",
++  "routing_no_virtual_models": "No adaptive virtual model has traffic yet. A virtual model shows here after its first request.",
++  "routing_last_selected": "Last selected {target} ({reason}) at {time}",
++  "routing_col_target": "Target",
++  "routing_col_weight": "Weight",
++  "routing_col_latency": "Latency (ms)",
++  "routing_col_inflight": "In flight",
++  "routing_col_failures": "Failures",
++  "routing_col_cooldown": "State",
++  "routing_cooling": "Cooling, {seconds} s left",
++  "routing_ready": "Ready",
++  "routing_settings_title": "Routing switches",
++  "routing_col_setting": "Setting",
++  "routing_col_value": "Value",
++  "routing_settings_note": "Change these switches on the Settings page. A switch that NixOS sets is locked.",
++  "routing_open_settings": "Open Settings",
++  "routing_milliseconds": "{value} ms"
+ }
+diff --git dA/messages/pl.json dB/messages/pl.json
+index cd6ee33..3c7321c 100644
+--- dA/messages/pl.json
++++ dB/messages/pl.json
+@@ -2203,5 +2203,49 @@
+   "providers_not_billable": "Nierozliczany",
+   "providers_not_billable_title": "Zużycie jest śledzone, ale rozliczane na 0 $ i nie wliczane do budżetów ścieżek użytkownika ani etykiet",
+   "usage_not_billable": "nierozliczane",
+-  "usage_not_billable_help": "Obsłużone przez nierozliczanego dostawcę: śledzone i wycenione, ale rozliczone na 0 $ i nie wliczone do budżetów ścieżek użytkownika ani etykiet"
++  "usage_not_billable_help": "Obsłużone przez nierozliczanego dostawcę: śledzone i wycenione, ale rozliczone na 0 $ i nie wliczone do budżetów ścieżek użytkownika ani etykiet",
++  "navigation_routing": "Routing",
++  "routing_title": "Routing",
++  "routing_refresh": "Odśwież",
++  "routing_load_failed": "Nie można wczytać stanu routingu.",
++  "routing_auto_refresh": "Odświeżanie co 10 sekund.",
++  "routing_not_active": "Nieaktywne w tej bramie",
++  "routing_state_on": "Wł.",
++  "routing_state_off": "Wył.",
++  "routing_smart_title": "Inteligentne poziomy",
++  "routing_smart_no_routes": "Nie skonfigurowano tras inteligentnych poziomów.",
++  "routing_col_alias": "Alias",
++  "routing_col_easy": "Łatwy",
++  "routing_col_hard": "Trudny",
++  "routing_col_source": "Źródło",
++  "routing_source_nixos": "NixOS",
++  "routing_threshold": "Próg wyniku",
++  "routing_kev_model": "Model Kev",
++  "routing_kev_threshold": "Próg Kev",
++  "routing_kev_timeout": "Limit czasu Kev",
++  "routing_session_ttl": "TTL przypięcia sesji",
++  "routing_live_pins": "Aktywne przypięcia sesji",
++  "routing_adaptive_title": "Routing adaptacyjny",
++  "routing_objective": "Cel",
++  "routing_min_weight": "Minimalna waga",
++  "routing_cooldown_base": "Bazowy czas wstrzymania",
++  "routing_cooldown_max": "Maksymalny czas wstrzymania",
++  "routing_warm_cache_weight": "Waga ciepłej pamięci podręcznej",
++  "routing_warm_cache_ttl": "TTL ciepłej pamięci podręcznej",
++  "routing_no_virtual_models": "Żaden adaptacyjny model wirtualny nie ma jeszcze ruchu. Model wirtualny pojawi się tutaj po pierwszym żądaniu.",
++  "routing_last_selected": "Ostatnio wybrano {target} ({reason}) o {time}",
++  "routing_col_target": "Cel",
++  "routing_col_weight": "Waga",
++  "routing_col_latency": "Opóźnienie (ms)",
++  "routing_col_inflight": "W toku",
++  "routing_col_failures": "Błędy",
++  "routing_col_cooldown": "Stan",
++  "routing_cooling": "Wstrzymany, pozostało {seconds} s",
++  "routing_ready": "Gotowy",
++  "routing_settings_title": "Przełączniki routingu",
++  "routing_col_setting": "Ustawienie",
++  "routing_col_value": "Wartość",
++  "routing_settings_note": "Zmień te przełączniki na stronie Ustawienia. Przełącznik ustawiony przez NixOS jest zablokowany.",
++  "routing_open_settings": "Otwórz Ustawienia",
++  "routing_milliseconds": "{value} ms"
+ }
+diff --git dA/messages/zh-CN.json dB/messages/zh-CN.json
+index b85a669..4a8fb5b 100644
+--- dA/messages/zh-CN.json
++++ dB/messages/zh-CN.json
+@@ -1950,5 +1950,49 @@
+   "providers_not_billable": "不计费",
+   "providers_not_billable_title": "用量会被跟踪，但按 $0 计费，且不计入用户路径或标签预算",
+   "usage_not_billable": "不计费",
+-  "usage_not_billable_help": "由不计费供应商处理：已跟踪并计价，但按 $0 计费，且不计入用户路径或标签预算"
++  "usage_not_billable_help": "由不计费供应商处理：已跟踪并计价，但按 $0 计费，且不计入用户路径或标签预算",
++  "navigation_routing": "路由",
++  "routing_title": "路由",
++  "routing_refresh": "刷新",
++  "routing_load_failed": "无法加载路由状态。",
++  "routing_auto_refresh": "每 10 秒刷新一次。",
++  "routing_not_active": "此网关中未启用",
++  "routing_state_on": "开",
++  "routing_state_off": "关",
++  "routing_smart_title": "智能层级",
++  "routing_smart_no_routes": "未配置智能层级路由。",
++  "routing_col_alias": "别名",
++  "routing_col_easy": "简单",
++  "routing_col_hard": "困难",
++  "routing_col_source": "来源",
++  "routing_source_nixos": "NixOS",
++  "routing_threshold": "分数阈值",
++  "routing_kev_model": "Kev 模型",
++  "routing_kev_threshold": "Kev 阈值",
++  "routing_kev_timeout": "Kev 超时",
++  "routing_session_ttl": "会话固定 TTL",
++  "routing_live_pins": "活动会话固定",
++  "routing_adaptive_title": "自适应路由",
++  "routing_objective": "目标",
++  "routing_min_weight": "最小权重",
++  "routing_cooldown_base": "基础冷却时间",
++  "routing_cooldown_max": "最长冷却时间",
++  "routing_warm_cache_weight": "热缓存权重",
++  "routing_warm_cache_ttl": "热缓存 TTL",
++  "routing_no_virtual_models": "尚无自适应虚拟模型产生流量。虚拟模型在首次请求后显示在此处。",
++  "routing_last_selected": "最近选择 {target}（{reason}），时间 {time}",
++  "routing_col_target": "目标",
++  "routing_col_weight": "权重",
++  "routing_col_latency": "延迟（毫秒）",
++  "routing_col_inflight": "进行中",
++  "routing_col_failures": "失败次数",
++  "routing_col_cooldown": "状态",
++  "routing_cooling": "冷却中，剩余 {seconds} 秒",
++  "routing_ready": "就绪",
++  "routing_settings_title": "路由开关",
++  "routing_col_setting": "设置",
++  "routing_col_value": "值",
++  "routing_settings_note": "请在设置页面更改这些开关。由 NixOS 设置的开关已锁定。",
++  "routing_open_settings": "打开设置",
++  "routing_milliseconds": "{value} 毫秒"
+ }
+diff --git dA/src/App.svelte dB/src/App.svelte
+index f44ce21..bfd22ca 100644
+--- dA/src/App.svelte
++++ dB/src/App.svelte
+@@ -30,6 +30,7 @@
+   import AuthKeysPage from "$pages/auth-keys/AuthKeysPage.svelte";
+   import UsersPage from "$pages/users/UsersPage.svelte";
+   import SettingsPage from "$pages/settings/SettingsPage.svelte";
++  import RoutingPage from "$pages/routing/RoutingPage.svelte";
+   import ConversationDrawer from "$pages/requests/ConversationDrawer.svelte";
+   import { conversationDrawer } from "$pages/requests/conversationDrawer.svelte.js";
+ 
+@@ -48,6 +49,7 @@
+     "auth-keys": AuthKeysPage,
+     users: UsersPage,
+     settings: SettingsPage,
++    routing: RoutingPage,
+   };
+ 
+   syncDocumentLocale();
+diff --git dA/src/lib/components/organisms/navigation.js dB/src/lib/components/organisms/navigation.js
+index 75d69bb..d7f27ab 100644
+--- dA/src/lib/components/organisms/navigation.js
++++ dB/src/lib/components/organisms/navigation.js
+@@ -21,6 +21,7 @@ import {
+   KeyRound,
+   LayoutDashboard,
+   Plug,
++  Route,
+   ServerCog,
+   Settings,
+   ShieldCheck,
+@@ -79,6 +80,12 @@ export const NAV_ITEMS = [
+     icon: Plug,
+     visible: () => globalOnly() && runtimeConfig.mcpVisible(),
+   },
++  {
++    page: "routing",
++    label: m.navigation_routing,
++    icon: Route,
++    visible: globalOnly,
++  },
+   {
+     page: "settings",
+     label: m.navigation_settings,
+diff --git dA/src/lib/stores/router.svelte.js dB/src/lib/stores/router.svelte.js
+index c8c7767..f17190a 100644
+--- dA/src/lib/stores/router.svelte.js
++++ dB/src/lib/stores/router.svelte.js
+@@ -20,6 +20,7 @@ export const PAGES = [
+   "auth-keys",
+   "users",
+   "settings",
++  "routing",
+ ];
+ 
+ // stripViteBase removes the Vite base prefix when the app is served under
+diff --git dB/src/pages/routing/RoutingPage.svelte dB/src/pages/routing/RoutingPage.svelte
+new file mode 100644
+index 0000000..a382fc5
+--- /dev/null
++++ dB/src/pages/routing/RoutingPage.svelte
+@@ -0,0 +1,343 @@
++<script>
++  // Routing page: the smart tier routes, the Kev and adaptive parameters, the
++  // live state of each adaptive target, and the routing switches. The data
++  // comes from GET /admin/routing (gomodel-routing extension). The switches
++  // are changed on the Settings page; this page links there.
++  import { router } from "$lib/stores/router.svelte.js";
++  import { auth } from "$lib/stores/auth.svelte.js";
++  import { timezone } from "$lib/stores/timezone.svelte.js";
++  import { getJSON } from "$lib/api/client.js";
++  import * as m from "$lib/paraglide/messages.js";
++  import {
++    normalizeRoutingView,
++    formatSeconds,
++    formatWeight,
++    settingValueLabel,
++  } from "./routing-logic.js";
++
++  const PAGE = "routing";
++  const REFRESH_MS = 10000;
++
++  let view = $state(normalizeRoutingView(null));
++  let loading = $state(false);
++  let error = $state("");
++
++  async function load() {
++    loading = true;
++    try {
++      const result = await getJSON("/admin/routing", { label: "routing" });
++      if (result.stale) return;
++      if (!result.ok) {
++        error = m.routing_load_failed();
++        return;
++      }
++      error = "";
++      view = normalizeRoutingView(result.data);
++    } catch (e) {
++      console.error("Failed to load routing:", e);
++      error = m.routing_load_failed();
++    } finally {
++      loading = false;
++    }
++  }
++
++  $effect(() => {
++    void auth.refreshTick;
++    if (router.page !== PAGE) return;
++    load();
++    const timer = setInterval(load, REFRESH_MS);
++    return () => clearInterval(timer);
++  });
++
++  function onOff(on) {
++    return on ? m.routing_state_on() : m.routing_state_off();
++  }
++</script>
++
++<div class="routing-page">
++  <div class="page-header">
++    <div>
++      <h2>{m.routing_title()}</h2>
++      <p class="routing-muted">{m.routing_auto_refresh()}</p>
++    </div>
++    <div class="page-header-controls">
++      <button type="button" class="btn" disabled={loading} onclick={load}>
++        {m.routing_refresh()}
++      </button>
++    </div>
++  </div>
++
++  {#if error}
++    <p class="form-field-error" role="alert">{error}</p>
++  {/if}
++
++  <section class="card routing-card">
++    <div class="routing-card-head">
++      <h3>{m.routing_smart_title()}</h3>
++      {#if view.smart.registered}
++        <span class="routing-pill" class:routing-pill-on={view.smart.enabled}
++          >{onOff(view.smart.enabled)}</span
++        >
++        <span class="routing-pill" class:routing-pill-on={view.smart.kevEnabled}
++          >Kev: {onOff(view.smart.kevEnabled)}</span
++        >
++      {:else}
++        <span class="routing-pill">{m.routing_not_active()}</span>
++      {/if}
++    </div>
++
++    {#if view.smart.routes.length === 0}
++      <p class="routing-muted">{m.routing_smart_no_routes()}</p>
++    {:else}
++      <div class="table-wrapper">
++        <table class="data-table">
++          <thead>
++            <tr>
++              <th>{m.routing_col_alias()}</th>
++              <th>{m.routing_col_easy()}</th>
++              <th>{m.routing_col_hard()}</th>
++              <th>{m.routing_col_source()}</th>
++            </tr>
++          </thead>
++          <tbody>
++            {#each view.smart.routes as route (route.alias)}
++              <tr>
++                <td class="mono">{route.alias}</td>
++                <td class="mono">{route.easy}</td>
++                <td class="mono">{route.hard}</td>
++                <td>{route.source === "nixos" ? m.routing_source_nixos() : route.source}</td>
++              </tr>
++            {/each}
++          </tbody>
++        </table>
++      </div>
++    {/if}
++
++    <dl class="routing-params">
++      <div><dt>{m.routing_threshold()}</dt><dd class="mono">{view.smart.threshold}</dd></div>
++      <div><dt>{m.routing_kev_model()}</dt><dd class="mono">{view.smart.kevModel || "-"}</dd></div>
++      <div><dt>{m.routing_kev_threshold()}</dt><dd class="mono">{view.smart.kevThreshold}</dd></div>
++      <div>
++        <dt>{m.routing_kev_timeout()}</dt>
++        <dd class="mono">{m.routing_milliseconds({ value: view.smart.kevTimeoutMS })}</dd>
++      </div>
++      <div>
++        <dt>{m.routing_session_ttl()}</dt>
++        <dd class="mono">{formatSeconds(view.smart.sessionTTLSeconds)}</dd>
++      </div>
++      <div><dt>{m.routing_live_pins()}</dt><dd class="mono">{view.smart.pins}</dd></div>
++    </dl>
++  </section>
++
++  <section class="card routing-card">
++    <div class="routing-card-head">
++      <h3>{m.routing_adaptive_title()}</h3>
++      {#if !view.adaptive.registered}
++        <span class="routing-pill">{m.routing_not_active()}</span>
++      {/if}
++    </div>
++
++    <dl class="routing-params">
++      <div><dt>{m.routing_objective()}</dt><dd class="mono">{view.adaptive.objective || "-"}</dd></div>
++      <div>
++        <dt>{m.routing_min_weight()}</dt>
++        <dd class="mono">{formatWeight(view.adaptive.minWeightFraction)}</dd>
++      </div>
++      <div>
++        <dt>{m.routing_cooldown_base()}</dt>
++        <dd class="mono">{formatSeconds(view.adaptive.cooldownBaseSeconds)}</dd>
++      </div>
++      <div>
++        <dt>{m.routing_cooldown_max()}</dt>
++        <dd class="mono">{formatSeconds(view.adaptive.cooldownMaxSeconds)}</dd>
++      </div>
++      <div>
++        <dt>{m.routing_warm_cache_weight()}</dt>
++        <dd class="mono">×{view.adaptive.warmCacheWeight}</dd>
++      </div>
++      <div>
++        <dt>{m.routing_warm_cache_ttl()}</dt>
++        <dd class="mono">{formatSeconds(view.adaptive.warmCacheTTLSeconds)}</dd>
++      </div>
++    </dl>
++
++    {#if view.adaptive.virtualModels.length === 0}
++      <p class="routing-muted">{m.routing_no_virtual_models()}</p>
++    {:else}
++      {#each view.adaptive.virtualModels as vm (vm.name)}
++        <div class="routing-vm">
++          <h4 class="mono">{vm.name}</h4>
++          {#if vm.last_selected}
++            <p class="routing-muted">
++              {m.routing_last_selected({
++                target: vm.last_selected,
++                reason: vm.last_reason || "-",
++                time: timezone.formatTimestamp(vm.last_selected_at),
++              })}
++            </p>
++          {/if}
++          <div class="table-wrapper">
++            <table class="data-table">
++              <thead>
++                <tr>
++                  <th>{m.routing_col_target()}</th>
++                  <th>{m.routing_col_weight()}</th>
++                  <th>{m.routing_col_latency()}</th>
++                  <th>{m.routing_col_inflight()}</th>
++                  <th>{m.routing_col_failures()}</th>
++                  <th>{m.routing_col_cooldown()}</th>
++                </tr>
++              </thead>
++              <tbody>
++                {#each vm.targets || [] as target (target.target)}
++                  <tr>
++                    <td class="mono">{target.target}</td>
++                    <td class="mono">
++                      <span class="routing-weight">
++                        <span
++                          class="routing-weight-bar"
++                          style={`width: ${Math.round(Number(target.weight || 0) * 100)}%`}
++                        ></span>
++                      </span>
++                      {formatWeight(target.weight)}
++                    </td>
++                    <td class="mono">{target.latency_ms}</td>
++                    <td class="mono">{target.inflight}</td>
++                    <td class="mono">{target.failures}</td>
++                    <td>
++                      {#if target.cooling}
++                        <span class="routing-pill routing-pill-warn"
++                          >{m.routing_cooling({ seconds: target.cooldown_remaining_seconds })}</span
++                        >
++                      {:else}
++                        <span class="routing-pill routing-pill-on">{m.routing_ready()}</span>
++                      {/if}
++                    </td>
++                  </tr>
++                {/each}
++              </tbody>
++            </table>
++          </div>
++        </div>
++      {/each}
++    {/if}
++  </section>
++
++  {#if view.settings.length > 0}
++    <section class="card routing-card">
++      <div class="routing-card-head">
++        <h3>{m.routing_settings_title()}</h3>
++        <button type="button" class="btn" onclick={() => router.navigate("settings")}>
++          {m.routing_open_settings()}
++        </button>
++      </div>
++      <p class="routing-muted">{m.routing_settings_note()}</p>
++      <div class="table-wrapper">
++        <table class="data-table">
++          <thead>
++            <tr>
++              <th>{m.routing_col_setting()}</th>
++              <th>{m.routing_col_value()}</th>
++            </tr>
++          </thead>
++          <tbody>
++            {#each view.settings as setting (setting.key)}
++              <tr>
++                <td>
++                  {setting.label}
++                  {#if setting.locked}
++                    <div class="routing-muted">
++                      {m.settings_runtime_managed_by({
++                        source: setting.managed_by || m.settings_runtime_environment(),
++                      })}
++                    </div>
++                  {/if}
++                </td>
++                <td class="mono">{settingValueLabel(setting)}</td>
++              </tr>
++            {/each}
++          </tbody>
++        </table>
++      </div>
++    </section>
++  {/if}
++</div>
++
++<style>
++  .routing-card {
++    margin-bottom: var(--space-stack);
++  }
++
++  .routing-card-head {
++    display: flex;
++    align-items: center;
++    gap: 8px;
++    margin-bottom: 12px;
++  }
++
++  .routing-card-head h3 {
++    margin-right: auto;
++  }
++
++  .routing-muted {
++    color: var(--text-muted);
++    font-size: 12px;
++    margin: 4px 0 8px;
++  }
++
++  .routing-pill {
++    padding: 1px 8px;
++    border-radius: 999px;
++    border: 1px solid var(--border);
++    color: var(--text-muted);
++    font-size: 12px;
++    white-space: nowrap;
++  }
++
++  .routing-pill-on {
++    border-color: color-mix(in srgb, var(--success, var(--info)) 50%, transparent);
++    color: var(--success, var(--info));
++  }
++
++  .routing-pill-warn {
++    border-color: color-mix(in srgb, var(--warning) 55%, transparent);
++    color: var(--warning);
++  }
++
++  .routing-params {
++    display: grid;
++    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
++    gap: 12px;
++    margin: 12px 0 0;
++  }
++
++  .routing-params dt {
++    font-size: 12px;
++    color: var(--text-muted);
++  }
++
++  .routing-params dd {
++    margin: 2px 0 0;
++  }
++
++  .routing-vm {
++    margin-top: 16px;
++  }
++
++  .routing-weight {
++    display: inline-block;
++    width: 60px;
++    height: 6px;
++    margin-right: 6px;
++    border-radius: 3px;
++    background: var(--border);
++    vertical-align: middle;
++    overflow: hidden;
++  }
++
++  .routing-weight-bar {
++    display: block;
++    height: 100%;
++    background: var(--info);
++  }
++</style>
+diff --git dB/src/pages/routing/routing-logic.js dB/src/pages/routing/routing-logic.js
+new file mode 100644
+index 0000000..ddb9928
+--- /dev/null
++++ dB/src/pages/routing/routing-logic.js
+@@ -0,0 +1,66 @@
++// Pure helpers for the Routing page. The page reads GET /admin/routing from
++// the gomodel-routing extension; these helpers shape that view for display.
++
++// normalizeRoutingView fills the fields the page reads, so a partial or
++// missing response renders as "not active" instead of failing.
++export function normalizeRoutingView(data) {
++  const smart = (data && data.smart) || {};
++  const adaptive = (data && data.adaptive) || {};
++  return {
++    smart: {
++      registered: !!smart.registered,
++      enabled: !!smart.enabled,
++      kevEnabled: !!smart.kev_enabled,
++      routes: Array.isArray(smart.routes) ? smart.routes : [],
++      threshold: Number(smart.threshold || 0),
++      kevModel: String(smart.kev_model || ""),
++      kevThreshold: Number(smart.kev_threshold || 0),
++      kevTimeoutMS: Number(smart.kev_timeout_ms || 0),
++      sessionTTLSeconds: Number(smart.session_ttl_seconds || 0),
++      pins: Number(smart.pins || 0),
++    },
++    adaptive: {
++      registered: !!adaptive.registered,
++      enabled: !!adaptive.enabled,
++      objective: String(adaptive.objective || ""),
++      minWeightFraction: Number(adaptive.min_weight_fraction || 0),
++      cooldownBaseSeconds: Number(adaptive.cooldown_base_seconds || 0),
++      cooldownMaxSeconds: Number(adaptive.cooldown_max_seconds || 0),
++      warmCacheWeight: Number(adaptive.warm_cache_weight || 0),
++      warmCacheTTLSeconds: Number(adaptive.warm_cache_ttl_seconds || 0),
++      virtualModels: Array.isArray(adaptive.virtual_models)
++        ? adaptive.virtual_models
++        : [],
++    },
++    settings: Array.isArray(data && data.settings) ? data.settings : [],
++  };
++}
++
++// formatSeconds renders a duration in seconds as "45 s", "30 m" or "1.5 h".
++export function formatSeconds(seconds) {
++  const s = Number(seconds);
++  if (!Number.isFinite(s) || s <= 0) return "0 s";
++  if (s < 60) return trim(s) + " s";
++  if (s < 3600) return trim(s / 60) + " m";
++  return trim(s / 3600) + " h";
++}
++
++function trim(n) {
++  return String(Math.round(n * 10) / 10);
++}
++
++// formatWeight renders a weight share from 0 to 1 as a percentage.
++export function formatWeight(share) {
++  const n = Number(share);
++  if (!Number.isFinite(n) || n <= 0) return "0%";
++  return (n >= 0.1 ? Math.round(n * 100) : Math.round(n * 1000) / 10) + "%";
++}
++
++// settingValueLabel returns the option label of the current value of a
++// runtime setting descriptor.
++export function settingValueLabel(setting) {
++  if (!setting) return "";
++  const options = Array.isArray(setting.options) ? setting.options : [];
++  const match = options.find((o) => o && o.value === setting.value);
++  return match && match.label ? String(match.label) : String(setting.value || "");
++}
+diff --git dB/tests/routing-page.test.js dB/tests/routing-page.test.js
+new file mode 100644
+index 0000000..dcc7091
+--- /dev/null
++++ dB/tests/routing-page.test.js
+@@ -0,0 +1,69 @@
++import test from "node:test";
++import assert from "node:assert/strict";
++
++import {
++  normalizeRoutingView,
++  formatSeconds,
++  formatWeight,
++  settingValueLabel,
++} from "../src/pages/routing/routing-logic.js";
++
++test("normalizeRoutingView maps the admin view and tolerates a missing one", () => {
++  const empty = normalizeRoutingView(null);
++  assert.equal(empty.smart.registered, false);
++  assert.deepEqual(empty.smart.routes, []);
++  assert.deepEqual(empty.adaptive.virtualModels, []);
++  assert.deepEqual(empty.settings, []);
++
++  const view = normalizeRoutingView({
++    smart: {
++      registered: true,
++      enabled: true,
++      kev_enabled: false,
++      routes: [{ alias: "smart", easy: "e", hard: "h", source: "nixos" }],
++      threshold: 4,
++      kev_model: "decision_virtual_model",
++      kev_threshold: 0.5,
++      kev_timeout_ms: 2000,
++      session_ttl_seconds: 1800,
++      pins: 3,
++    },
++    adaptive: {
++      registered: true,
++      enabled: true,
++      objective: "balanced",
++      min_weight_fraction: 0.05,
++      cooldown_base_seconds: 30,
++      virtual_models: [{ name: "vm", targets: [] }],
++    },
++    settings: [{ key: "routing.smart.enabled", value: "on" }],
++  });
++  assert.equal(view.smart.kevEnabled, false);
++  assert.equal(view.smart.kevTimeoutMS, 2000);
++  assert.equal(view.smart.routes[0].alias, "smart");
++  assert.equal(view.smart.pins, 3);
++  assert.equal(view.adaptive.objective, "balanced");
++  assert.equal(view.adaptive.virtualModels[0].name, "vm");
++  assert.equal(view.settings.length, 1);
++});
++
++test("routing formatters render durations, weights and setting labels", () => {
++  assert.equal(formatSeconds(0), "0 s");
++  assert.equal(formatSeconds(30), "30 s");
++  assert.equal(formatSeconds(1800), "30 m");
++  assert.equal(formatSeconds(5400), "1.5 h");
++  assert.equal(formatWeight(0), "0%");
++  assert.equal(formatWeight(0.5), "50%");
++  assert.equal(formatWeight(0.054), "5.4%");
++  assert.equal(
++    settingValueLabel({
++      value: "off",
++      options: [
++        { value: "on", label: "On" },
++        { value: "off", label: "Off" },
++      ],
++    }),
++    "Off",
++  );
++  assert.equal(settingValueLabel({ value: "x", options: [] }), "x");
++});

@@ -1,0 +1,311 @@
+diff --git dA/messages/de.json dC/messages/de.json
+index a02a170..b37be89 100644
+--- dA/messages/de.json
++++ dC/messages/de.json
+@@ -459,6 +459,8 @@
+   "requests_request_title": "Anfrage",
+   "requests_response_title": "Antwort",
+   "requests_rewritten_title": "Umschrieben",
++  "requests_routed_chip": "geroutet: {tier}",
++  "requests_routed_chip_title": "Smart Routing hat {route} an {target} gesendet (Stufe {tier}, entschieden durch {source})",
+   "requests_what_changed_title": "Was hat sich geändert",
+   "requests_attempt_failed": "Anbieterversuch fehlgeschlagen",
+   "requests_model_strip_requested": "angefordert",
+diff --git dA/messages/en.json dC/messages/en.json
+index 600c2d2..2ecd286 100644
+--- dA/messages/en.json
++++ dC/messages/en.json
+@@ -459,6 +459,8 @@
+   "requests_request_title": "Request",
+   "requests_response_title": "Response",
+   "requests_rewritten_title": "Rewritten",
++  "requests_routed_chip": "routed: {tier}",
++  "requests_routed_chip_title": "Smart routing sent {route} to {target} ({tier} tier, decided by {source})",
+   "requests_what_changed_title": "What changed",
+   "requests_attempt_failed": "Provider attempt failed",
+   "requests_model_strip_requested": "requested",
+diff --git dA/messages/pl.json dC/messages/pl.json
+index cd6ee33..f0f05db 100644
+--- dA/messages/pl.json
++++ dC/messages/pl.json
+@@ -462,6 +462,8 @@
+   "requests_request_title": "Request",
+   "requests_response_title": "Odpowiedź",
+   "requests_rewritten_title": "Po przetworzeniu",
++  "requests_routed_chip": "przekierowano: {tier}",
++  "requests_routed_chip_title": "Inteligentny routing wysłał {route} do {target} (poziom {tier}, decyzja: {source})",
+   "requests_what_changed_title": "Co się zmieniło",
+   "requests_attempt_failed": "Próba dostawcy nie powiodła się",
+   "requests_model_strip_requested": "żądany",
+diff --git dA/messages/zh-CN.json dC/messages/zh-CN.json
+index b85a669..830002f 100644
+--- dA/messages/zh-CN.json
++++ dC/messages/zh-CN.json
+@@ -396,6 +396,8 @@
+   "requests_request_title": "请求",
+   "requests_response_title": "响应",
+   "requests_rewritten_title": "改写后",
++  "requests_routed_chip": "已路由：{tier}",
++  "requests_routed_chip_title": "智能路由将 {route} 发送到 {target}（{tier} 层级，决策来源：{source}）",
+   "requests_what_changed_title": "变更内容",
+   "requests_attempt_failed": "供应商尝试失败",
+   "requests_model_strip_requested": "请求的",
+diff --git dA/src/pages/requests/RequestEntrySummary.svelte dC/src/pages/requests/RequestEntrySummary.svelte
+index bf0e7e6..0104f59 100644
+--- dA/src/pages/requests/RequestEntrySummary.svelte
++++ dC/src/pages/requests/RequestEntrySummary.svelte
+@@ -11,6 +11,7 @@
+   import {
+     requestEntryLiveInProgress,
+     requestOutputTokensPerSecond,
++    smartRoutingChip,
+     formatDurationNs,
+     formatTokensPerSecond,
+     statusCodeClass,
+@@ -35,6 +36,7 @@
+ 
+   const columns = $derived(requestList.requestColumns);
+   const labels = $derived(requestEntryLabels(entry));
++  const routed = $derived(smartRoutingChip(entry));
+   const tokensPerSecond = $derived(
+     formatTokensPerSecond(requestOutputTokensPerSecond(entry)),
+   );
+@@ -143,6 +145,15 @@
+     {#if columns.model && (entry.requested_model || entry.model)}
+       <span class="request-log-provider-model mono">{requestModelDisplay(entry)}</span>
+     {/if}
++    {#if routed}
++      <span
++        class="request-log-routed-chip mono"
++        class:request-log-routed-chip-hard={routed.tier === "hard"}
++        title={m.requests_routed_chip_title(routed)}
++        aria-label={m.requests_routed_chip_title(routed)}
++        >{m.requests_routed_chip({ tier: routed.tier })}</span
++      >
++    {/if}
+     {#if columns.path && !hidePath}
+       <span class="request-log-path mono">{entry.path || "-"}</span>
+     {/if}
+@@ -242,6 +253,21 @@
+       }
+   }
+ 
++  .request-log-routed-chip {
++    flex-shrink: 0;
++    padding: 1px 6px;
++    border-radius: 999px;
++    border: 1px solid color-mix(in srgb, var(--info) 45%, transparent);
++    color: var(--info);
++    font-size: 11px;
++    white-space: nowrap;
++  }
++
++  .request-log-routed-chip-hard {
++    border-color: color-mix(in srgb, var(--warning, var(--info)) 55%, transparent);
++    color: var(--warning, var(--info));
++  }
++
+   .request-log-entry-left {
+     display: flex;
+     align-items: center;
+diff --git dA/src/pages/requests/request-log-logic.js dC/src/pages/requests/request-log-logic.js
+index 74c0a7e..a101f0a 100644
+--- dA/src/pages/requests/request-log-logic.js
++++ dC/src/pages/requests/request-log-logic.js
+@@ -874,6 +874,87 @@ export function requestRevisionPercentLabel(revision) {
+   return "-" + (pct >= 10 ? String(Math.round(pct)) : pct.toFixed(1)) + "%";
+ }
+ 
++// --- Smart tier routing -------------------------------------------------------
++
++// SMART_ROUTING_REWRITER is the name of the gomodel-routing tier rewriter. It
++// records its decision as the detail of its request revision.
++export const SMART_ROUTING_REWRITER = "smart-routing";
++
++// smartRoutingDetail returns the decision of the smart tier router for one
++// request log entry, or null when the router did not route it. The detail is
++// kept in list projections; only revision bodies are stripped.
++export function smartRoutingDetail(entry) {
++  const revision = requestRevisions(entry).find(
++    (r) =>
++      r &&
++      r.rewriter === SMART_ROUTING_REWRITER &&
++      r.detail &&
++      typeof r.detail === "object" &&
++      r.detail.route &&
++      r.detail.tier,
++  );
++  return revision ? revision.detail : null;
++}
++
++// smartRoutingChip describes the row mark of a routed request: the tier as
++// text and alias, tier and target for the tooltip.
++export function smartRoutingChip(entry) {
++  const detail = smartRoutingDetail(entry);
++  if (!detail) return null;
++  return {
++    tier: String(detail.tier),
++    route: String(detail.route),
++    target: String(detail.target || ""),
++    source: String(detail.source || ""),
++  };
++}
++
++function formatProbability(value) {
++  const n = Number(value);
++  return Number.isFinite(n) ? n.toFixed(2) : "-";
++}
++
++// smartRoutingSummary turns the smart-routing revision detail into short,
++// readable lines for the "What changed" block. It returns null when the
++// detail does not have the expected shape, so the raw detail shows instead.
++export function smartRoutingSummary(detail) {
++  if (!detail || typeof detail !== "object" || !detail.route || !detail.tier) {
++    return null;
++  }
++  const out = {
++    route: String(detail.route) + " → " + String(detail.target || "-"),
++    tier: String(detail.tier),
++    decided_by: String(detail.source || "-"),
++  };
++  const kev = detail.kev;
++  if (kev && typeof kev === "object") {
++    let line = kev.error
++      ? "error: " + String(kev.error)
++      : "p=" +
++        formatProbability(kev.probability) +
++        " (hard at ≥ " +
++        formatProbability(kev.threshold) +
++        ")";
++    line += ", " + String(kev.model || "-");
++    if (Number.isFinite(Number(kev.latency_ms))) {
++      line += ", " + Number(kev.latency_ms) + " ms";
++    }
++    out.kev = line;
++  }
++  let score =
++    Number(detail.score || 0) + " (hard at ≥ " + Number(detail.threshold || 0) + ")";
++  if (Array.isArray(detail.reasons) && detail.reasons.length > 0) {
++    score += ": " + detail.reasons.join(", ");
++  }
++  out.score = score;
++  if (detail.reasoning) out.reasoning = String(detail.reasoning);
++  if (detail.fallback) out.fallback = "Kev failed, the score decided";
++  if (detail.pin) {
++    out.session_pin = String(detail.pin) + (detail.escalated ? " (escalated)" : "");
++  }
++  return out;
++}
++
+ // requestRevisionPane renders one ingress rewrite: a structured summary
+ // of what the rewriter changed plus the rewritten body when it was captured.
+ export function requestRevisionPane(entry, revision) {
+@@ -888,7 +969,12 @@ export function requestRevisionPane(entry, revision) {
+       Number((revision && revision.bytes_after) || 0),
+   };
+   if (revision && revision.detail != null) {
+-    summary.detail = revision.detail;
++    const routing =
++      revision.rewriter === SMART_ROUTING_REWRITER
++        ? smartRoutingSummary(revision.detail)
++        : null;
++    if (routing) Object.assign(summary, routing);
++    else summary.detail = revision.detail;
+   }
+ 
+   return {
+diff --git dA/tests/request-list.test.js dC/tests/request-list.test.js
+index 6292b30..f159dbc 100644
+--- dA/tests/request-list.test.js
++++ dC/tests/request-list.test.js
+@@ -26,6 +26,9 @@ import {
+   requestLogRequestPane,
+   requestRevisionPane,
+   requestRevisions,
++  smartRoutingChip,
++  smartRoutingDetail,
++  smartRoutingSummary,
+   requestLogResponsePane,
+   requestLogRetentionHighlight,
+   requestLogRetentionPrefix,
+@@ -1352,3 +1355,80 @@ test("legacy entries derive the Guardrails tab from the revision trail", () => {
+     "request,revision-1,response",
+   );
+ });
++
++test("smart-routing revisions mark the row and render a readable summary", () => {
++  const detail = {
++    route: "smart_virtual_model",
++    tier: "hard",
++    target: "claude-sonnet-5-5_vm",
++    source: "kev",
++    score: 2,
++    threshold: 4,
++    reasons: ["code(+2)"],
++    kev: {
++      model: "decision_virtual_model",
++      probability: 0.8234,
++      threshold: 0.5,
++      latency_ms: 41,
++    },
++    pin: "hard",
++    escalated: true,
++  };
++  const revision = {
++    seq: 1,
++    rewriter: "smart-routing",
++    bytes_before: 120,
++    bytes_after: 118,
++    detail,
++  };
++  // List projections strip the body but keep the detail.
++  const entry = { data: { request_revisions: [revision] } };
++
++  assert.equal(smartRoutingDetail(entry), detail);
++  assert.deepEqual(smartRoutingChip(entry), {
++    tier: "hard",
++    route: "smart_virtual_model",
++    target: "claude-sonnet-5-5_vm",
++    source: "kev",
++  });
++
++  const pane = requestRevisionPane(entry, revision);
++  assert.equal(pane.kind, "smart-routing");
++  assert.equal(pane.headers.detail, undefined);
++  assert.equal(pane.headers.route, "smart_virtual_model → claude-sonnet-5-5_vm");
++  assert.equal(pane.headers.tier, "hard");
++  assert.equal(pane.headers.decided_by, "kev");
++  assert.equal(
++    pane.headers.kev,
++    "p=0.82 (hard at ≥ 0.50), decision_virtual_model, 41 ms",
++  );
++  assert.equal(pane.headers.score, "2 (hard at ≥ 4): code(+2)");
++  assert.equal(pane.headers.session_pin, "hard (escalated)");
++  assert.equal(pane.headers.fallback, undefined);
++
++  // A Kev failure shows the error and the fallback to the score.
++  const failed = smartRoutingSummary({
++    ...detail,
++    source: "score",
++    kev: { model: "k", threshold: 0.5, latency_ms: 2000, error: "timeout" },
++    fallback: true,
++    pin: "",
++  });
++  assert.equal(failed.kev, "error: timeout, k, 2000 ms");
++  assert.equal(failed.fallback, "Kev failed, the score decided");
++  assert.equal(failed.session_pin, undefined);
++
++  // Other rewriters and unexpected detail shapes are left alone.
++  assert.equal(smartRoutingSummary({ tokens_saved_estimate: 3 }), null);
++  assert.equal(smartRoutingChip({ data: { request_revisions: [] } }), null);
++  assert.equal(
++    smartRoutingChip({
++      data: { request_revisions: [{ rewriter: "pro-token-compression", detail }] },
++    }),
++    null,
++  );
++  const odd = { ...revision, detail: { note: "x" } };
++  assert.deepEqual(requestRevisionPane({ data: { request_revisions: [odd] } }, odd).headers.detail, {
++    note: "x",
++  });
++});

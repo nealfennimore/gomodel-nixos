@@ -6,6 +6,7 @@ package adaptive
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"net/http"
@@ -61,6 +62,17 @@ type Selector struct {
 	targets   map[string]*target
 	warm      map[string]warmEntry
 	lastSweep time.Time
+	// sources keeps the last selection of each virtual model, for the
+	// admin view. There is one entry per adaptive virtual model.
+	sources map[string]*sourceState
+}
+
+// sourceState is the last selection for one virtual model.
+type sourceState struct {
+	candidates []ext.RouteCandidate
+	choice     string
+	reason     string
+	at         time.Time
 }
 
 var _ ext.RouteSelector = (*Selector)(nil)
@@ -74,7 +86,26 @@ func New(cfg Config, metrics *Metrics) *Selector {
 		rand:    rand.Float64,
 		targets: map[string]*target{},
 		warm:    map[string]warmEntry{},
+		sources: map[string]*sourceState{},
 	}
+}
+
+// SetObjective changes the objective at run time.
+func (s *Selector) SetObjective(o Objective) error {
+	if !o.Valid() {
+		return fmt.Errorf("unknown objective %q", o)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.cfg.Objective = o
+	return nil
+}
+
+// Config returns the current configuration, with the current objective.
+func (s *Selector) Config() Config {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg
 }
 
 // Name implements ext.RouteSelector.
@@ -102,6 +133,7 @@ func (s *Selector) Select(req ext.RouteRequest) (string, bool) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.remember(req, now)
 
 	available := make([]ext.RouteCandidate, 0, len(req.Candidates))
 	for _, c := range req.Candidates {
@@ -397,6 +429,9 @@ func (s *Selector) affinity(outcome string) {
 }
 
 func (s *Selector) selected(source, qualified, reason string) {
+	if st := s.sources[source]; st != nil {
+		st.choice, st.reason = qualified, reason
+	}
 	if s.metrics != nil {
 		s.metrics.Selections.WithLabelValues(source, qualified, reason).Inc()
 	}

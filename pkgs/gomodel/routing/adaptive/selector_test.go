@@ -282,6 +282,7 @@ func TestConfigFromEnv(t *testing.T) {
 		Enabled: false, Objective: ObjectiveCost, MinWeightFraction: 0.1,
 		CooldownBase: time.Minute, CooldownMax: 10 * time.Minute,
 		WarmCacheWeight: 4, WarmCacheTTL: 5 * time.Minute,
+		ObjectiveLocked: true,
 	}, cfg)
 
 	cfg, err = ConfigFromEnv(func(string) (string, bool) { return "", false })

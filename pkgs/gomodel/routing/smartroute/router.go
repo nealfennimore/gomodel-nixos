@@ -46,6 +46,11 @@ type Router struct {
 	logger  *slog.Logger
 	now     func() time.Time
 
+	// enabled and kevEnabled are the run-time switches; they start from
+	// the configuration.
+	enabled    atomic.Bool
+	kevEnabled atomic.Bool
+
 	inference atomic.Pointer[inferenceHandle]
 }
 
@@ -61,8 +66,28 @@ func New(cfg Config, metrics *Metrics, logger *slog.Logger) *Router {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Router{cfg: cfg, pins: newPins(cfg.SessionTTL), metrics: metrics, logger: logger, now: time.Now}
+	r := &Router{cfg: cfg, pins: newPins(cfg.SessionTTL), metrics: metrics, logger: logger, now: time.Now}
+	r.enabled.Store(cfg.Enabled)
+	r.kevEnabled.Store(cfg.KevEnabled && cfg.KevModel != "")
+	return r
 }
+
+// SetEnabled turns smart tier routing on or off at run time.
+func (r *Router) SetEnabled(on bool) { r.enabled.Store(on) }
+
+// Enabled reports the run-time smart routing switch.
+func (r *Router) Enabled() bool { return r.enabled.Load() }
+
+// SetKevEnabled turns the Kev call on or off at run time. Without a Kev
+// model it stays off.
+func (r *Router) SetKevEnabled(on bool) { r.kevEnabled.Store(on && r.cfg.KevModel != "") }
+
+// KevEnabled reports the run-time Kev switch.
+func (r *Router) KevEnabled() bool { return r.kevEnabled.Load() }
+
+// Config returns the configuration the router started with. The switches
+// are read with Enabled and KevEnabled.
+func (r *Router) Config() Config { return r.cfg }
 
 // PinCount reports the stored session pins, for the pins gauge.
 func (r *Router) PinCount() float64 { return float64(r.pins.size()) }
@@ -113,7 +138,7 @@ type KevDetail struct {
 // unparsable body or a Kev failure leaves the decision to the score or the
 // body to the gateway's own validation.
 func (r *Router) Rewrite(ctx context.Context, in ext.Input) (*ext.Result, error) {
-	if !r.cfg.Enabled || len(r.cfg.Routes) == 0 {
+	if !r.enabled.Load() || len(r.cfg.Routes) == 0 {
 		return nil, nil
 	}
 	req, err := parseRequest(in.Body)
@@ -201,7 +226,7 @@ func (r *Router) classify(ctx context.Context, req request, score Score, detail 
 	if score.Points >= r.cfg.Threshold {
 		byScore = TierHard
 	}
-	if r.cfg.KevModel == "" {
+	if r.cfg.KevModel == "" || !r.kevEnabled.Load() {
 		return byScore, SourceScore
 	}
 

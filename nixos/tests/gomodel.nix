@@ -115,6 +115,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    import time
     from shlex import quote
 
     AUTH = "-H 'Authorization: Bearer test-master-key'"
@@ -244,6 +245,53 @@ pkgs.testers.runNixOSTest {
         metrics = sqlite.succeed("curl -sf http://127.0.0.1:8080/metrics")
         assert "gomodel_pro_smartroute_" in metrics
         assert 'gomodel_pro_routing_session_affinity_total{outcome="released"} 1' in metrics
+
+    with subtest("Routing admin view, dashboard switches, and routed request log entries"):
+        view = json.loads(sqlite.succeed(f"curl -sf {AUTH} http://127.0.0.1:8080/admin/routing"))
+        assert view["smart"]["registered"] and view["smart"]["enabled"], view["smart"]
+        assert view["smart"]["routes"] == [
+            {"alias": "smart-chat", "easy": "openai/mock-model", "hard": "adaptive-chat", "source": "nixos"}
+        ], view["smart"]["routes"]
+        assert view["adaptive"]["objective"] == "latency", view["adaptive"]
+        pools = {vm["name"]: vm for vm in view["adaptive"]["virtual_models"]}
+        assert len(pools["adaptive-chat"]["targets"]) == 2, pools
+        settings = {s["key"]: s for s in view["settings"]}
+        # NixOS sets the objective, so it is locked. It leaves the smart
+        # routing switch to the dashboard.
+        assert settings["routing.adaptive.objective"]["locked"], settings
+        assert not settings["routing.smart.enabled"]["locked"], settings
+
+        def put_setting(key, value):
+            return sqlite.succeed(
+                f"curl -s -o /dev/null -w '%{{http_code}}' -X PUT {AUTH} {JSON_HEADER} "
+                f"-d {quote(json.dumps({'value': value}))} http://127.0.0.1:8080/admin/runtime/settings/{key}"
+            ).strip()
+
+        assert put_setting("routing.smart.enabled", "off") == "200"
+        status, response, body = chat("smart-chat", "Hello", {"X-Session-Id": "switch-off"})
+        assert "x-gomodel-pro-tier" not in response, response
+        assert put_setting("routing.smart.enabled", "on") == "200"
+        check_tier("Hello", "easy", "openai/mock-model", {"X-Session-Id": "switch-on"})
+        assert put_setting("routing.adaptive.objective", "cost") != "200"
+
+        # The request log keeps the smart-routing decision in the revision
+        # detail of the list entries. The dashboard reads it from there.
+        routed = []
+        for _ in range(30):
+            page = json.loads(sqlite.succeed(f"curl -sf {AUTH} 'http://127.0.0.1:8080/admin/request-logs?limit=100'"))
+            routed = [
+                revision["detail"]
+                for entry in page["entries"]
+                for revision in (entry.get("data") or {}).get("request_revisions") or []
+                if revision.get("rewriter") == "smart-routing" and revision.get("detail")
+            ]
+            if routed:
+                break
+            time.sleep(1)
+        assert routed, page
+        assert {d["route"] for d in routed} == {"smart-chat"}, routed
+        assert {d["tier"] for d in routed} == {"easy", "hard"}, routed
+        assert all(d["source"] in ("kev", "score", "reasoning", "pin", "header") for d in routed), routed
 
     with subtest("PostgreSQL storage and Redis cache"):
         check_gateway(postgres, 8081)

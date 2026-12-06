@@ -40,28 +40,36 @@ func register(registry *ext.Registry, reg prometheus.Registerer, lookup func(str
 		return err
 	}
 
+	// The router is registered unless the environment locks smart routing
+	// off or there are no routes, so the admin switch can turn it on and off.
+	var router *smartroute.Router
 	switch {
-	case !smartCfg.Enabled:
+	case !smartCfg.Enabled && smartCfg.EnabledLocked:
 		slog.Info("smart tier routing is disabled", "env", smartroute.EnvEnabled)
 	case len(smartCfg.Routes) == 0:
 		slog.Info("smart tier routing is idle: set routes to use it", "env", smartroute.EnvRoutes)
 	default:
-		var router *smartroute.Router
 		metrics := smartroute.NewMetrics(reg, func() float64 { return router.PinCount() })
 		router = smartroute.New(smartCfg, metrics, slog.Default())
 		registry.RegisterRewriter(router)
-		slog.Info("smart tier routing enabled",
+		slog.Info("smart tier routing registered",
+			"enabled", smartCfg.Enabled,
 			"routes", smartCfg.Aliases(),
 			"threshold", smartCfg.Threshold,
 			"kev_model", smartCfg.KevModel,
+			"kev_enabled", router.KevEnabled(),
 			"session_ttl", smartCfg.SessionTTL.String())
 	}
 
+	var selector *adaptive.Selector
 	if adaptiveCfg.Enabled {
-		registry.RegisterRouteSelector(adaptive.New(adaptiveCfg, adaptive.NewMetrics(reg)))
+		selector = adaptive.New(adaptiveCfg, adaptive.NewMetrics(reg))
+		registry.RegisterRouteSelector(selector)
 		slog.Info("adaptive routing enabled", "objective", adaptiveCfg.Objective)
 	} else {
 		slog.Info("adaptive routing is disabled", "env", adaptive.EnvEnabled)
 	}
+
+	newControl(smartCfg, router, adaptiveCfg, selector).register(registry)
 	return nil
 }

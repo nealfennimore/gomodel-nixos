@@ -129,7 +129,6 @@ The routing options require the `gomodel-routing` package. This example uses the
       easy = "openai/gpt-5.4-mini";
       hard = "hard-chat";
     };
-    routing.adaptive.objective = "balanced";
     settings.virtual_models = [
       {
         source = "decision_virtual_model";
@@ -152,20 +151,31 @@ The example assumes that the service configuration defines the `openai`, `anthro
 
 | Option under `services.gomodel.routing` | Default | Environment variable |
 | --- | --- | --- |
-| `smart.enable` | `true` | `PRO_SMART_ROUTING_ENABLED` |
+| `smart.enable` | `null` (dashboard switch, starts on) | `PRO_SMART_ROUTING_ENABLED` |
 | `smart.routes` | `{}` | `PRO_SMART_ROUTING_ROUTES` |
 | `smart.threshold` | `4` | `PRO_SMART_ROUTING_THRESHOLD` |
 | `smart.sessionTTL` | `"30m"` | `PRO_SMART_ROUTING_SESSION_TTL` |
 | `smart.kevModel` | `"decision_virtual_model"` | `PRO_SMART_ROUTING_KEV_MODEL` |
 | `smart.kevThreshold` | `0.5` | `PRO_SMART_ROUTING_KEV_THRESHOLD` |
+| `smart.kevEnable` | `null` (dashboard switch, starts on) | `PRO_SMART_ROUTING_KEV_ENABLED` |
 | `smart.kevTimeout` | `"2s"` in the gateway | `PRO_SMART_ROUTING_KEV_TIMEOUT` |
 | `adaptive.enable` | `true` | `PRO_ROUTING_ENABLED` |
-| `adaptive.objective` | `"balanced"` | `PRO_ROUTING_OBJECTIVE` |
+| `adaptive.objective` | `null` (dashboard setting, starts at `"balanced"`) | `PRO_ROUTING_OBJECTIVE` |
 | `adaptive.minWeightFraction` | `0.05` | `PRO_ROUTING_MIN_WEIGHT_FRACTION` |
 | `adaptive.cooldownBase` | `"30s"` | `PRO_ROUTING_COOLDOWN_BASE` |
 | `adaptive.cooldownMax` | `"5m"` | `PRO_ROUTING_COOLDOWN_MAX` |
 | `adaptive.warmCacheWeight` | `8` | `PRO_ROUTING_WARM_CACHE_WEIGHT` |
 | `adaptive.warmCacheTTL` | `"10m"` | `PRO_ROUTING_WARM_CACHE_TTL` |
+
+#### Routing in the dashboard
+
+The admin dashboard shows the routing state and the routing decisions:
+
+- The Settings page has three switches: smart tier routing, Kev tier decisions, and the adaptive objective. GoModel keeps a changed value in its database. If a NixOS option sets the value, the switch is locked and shows "managed by" the environment variable.
+- The `GET /admin/routing` endpoint returns the routes, the thresholds, the Kev model, the session pin count, and the state of each adaptive target: weight, latency, in-flight count, and cooldown.
+- In the request log, a routed request has a "routed" mark with its tier. The mark tooltip gives the alias, the target, and the decision source. The "Rewritten" tab of the request shows the decision: the source, the Kev probability, the score and its signals, the fallback reason, and the session pin.
+
+GoModel 0.2.10 does not record the reason of an adaptive selection in the request log. The request log shows the selected target as the resolved model. The `GET /admin/routing` endpoint shows the last selection and its reason for each adaptive virtual model.
 
 ### Secrets
 

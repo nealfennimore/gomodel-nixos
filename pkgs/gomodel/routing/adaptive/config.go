@@ -36,6 +36,10 @@ type Config struct {
 	CooldownMax       time.Duration
 	WarmCacheWeight   float64
 	WarmCacheTTL      time.Duration
+
+	// ObjectiveLocked is true when the environment sets the objective. The
+	// admin switch then shows it but cannot change it.
+	ObjectiveLocked bool
 }
 
 // DefaultConfig returns the documented defaults.
@@ -63,10 +67,9 @@ func ConfigFromEnv(lookup envconf.Lookup) (Config, error) {
 		CooldownMax:       r.Duration(EnvCooldownMax, def.CooldownMax),
 		WarmCacheWeight:   r.Float(EnvWarmCacheWeight, def.WarmCacheWeight, 1, 1000),
 		WarmCacheTTL:      r.Duration(EnvWarmCacheTTL, def.WarmCacheTTL),
+		ObjectiveLocked:   r.Raw(EnvObjective) != "",
 	}
-	switch cfg.Objective {
-	case ObjectiveLatency, ObjectiveCost, ObjectiveBalanced:
-	default:
+	if !cfg.Objective.Valid() {
 		r.Fail(EnvObjective, "%q must be latency, cost, or balanced", cfg.Objective)
 		cfg.Objective = def.Objective
 	}
@@ -74,4 +77,13 @@ func ConfigFromEnv(lookup envconf.Lookup) (Config, error) {
 		r.Fail(EnvCooldownMax, "%s is shorter than %s (%s)", cfg.CooldownMax, EnvCooldownBase, cfg.CooldownBase)
 	}
 	return cfg, r.Err()
+}
+
+// Valid reports whether o is one of the three objectives.
+func (o Objective) Valid() bool {
+	switch o {
+	case ObjectiveLatency, ObjectiveCost, ObjectiveBalanced:
+		return true
+	}
+	return false
 }

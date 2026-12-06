@@ -19,6 +19,7 @@ const (
 	EnvKevModel      = "PRO_SMART_ROUTING_KEV_MODEL"
 	EnvKevTimeout    = "PRO_SMART_ROUTING_KEV_TIMEOUT"
 	EnvKevThreshold  = "PRO_SMART_ROUTING_KEV_THRESHOLD"
+	EnvKevEnabled    = "PRO_SMART_ROUTING_KEV_ENABLED"
 	DefaultKevModel  = "decision_virtual_model"
 	defaultThreshold = 4
 )
@@ -43,6 +44,14 @@ type Config struct {
 	// KevThreshold is the Kev probability at or above which the request
 	// goes to the hard tier.
 	KevThreshold float64
+	// KevEnabled turns the Kev call on or off while KevModel stays set. The
+	// admin switch changes it at run time.
+	KevEnabled bool
+
+	// EnabledLocked and KevLocked are true when the environment sets the
+	// value. The admin switches then show the value but cannot change it.
+	EnabledLocked bool
+	KevLocked     bool
 }
 
 // DefaultConfig returns the documented defaults with no routes.
@@ -55,6 +64,7 @@ func DefaultConfig() Config {
 		KevModel:     DefaultKevModel,
 		KevTimeout:   2 * time.Second,
 		KevThreshold: 0.5,
+		KevEnabled:   true,
 	}
 }
 
@@ -70,9 +80,16 @@ func ConfigFromEnv(lookup envconf.Lookup) (Config, error) {
 		KevModel:     r.String(EnvKevModel, def.KevModel),
 		KevTimeout:   r.Duration(EnvKevTimeout, def.KevTimeout),
 		KevThreshold: r.Float(EnvKevThreshold, def.KevThreshold, 0, 1),
+		KevEnabled:   r.Bool(EnvKevEnabled, def.KevEnabled),
+
+		EnabledLocked: r.Raw(EnvEnabled) != "",
+		KevLocked:     r.Raw(EnvKevEnabled) != "",
 	}
 	if strings.EqualFold(cfg.KevModel, "off") {
+		// No Kev model: nothing for the switch to turn on.
 		cfg.KevModel = ""
+		cfg.KevEnabled = false
+		cfg.KevLocked = true
 	}
 	if cfg.Threshold < 1 {
 		r.Fail(EnvThreshold, "%d must be at least 1", cfg.Threshold)
