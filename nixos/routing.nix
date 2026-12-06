@@ -32,6 +32,9 @@ in
         setting nonEmptyStr "30m"
           "Time that a smart tier pin stays active after the last session request.";
       kevModel = setting nonEmptyStr "decision_virtual_model" "Virtual model for Kev decisions.";
+      kevThreshold = setting (lib.types.addCheck lib.types.number (
+        value: value >= 0 && value <= 1
+      )) 0.5 "Minimum probability from Kev for the hard tier.";
       kevTimeout =
         setting (lib.types.nullOr nonEmptyStr) null
           "Time limit for a Kev decision. The gateway sets the default.";
@@ -70,6 +73,7 @@ in
         PRO_SMART_ROUTING_THRESHOLD = toString smart.threshold;
         PRO_SMART_ROUTING_SESSION_TTL = smart.sessionTTL;
         PRO_SMART_ROUTING_KEV_MODEL = smart.kevModel;
+        PRO_SMART_ROUTING_KEV_THRESHOLD = builtins.toJSON smart.kevThreshold;
         PRO_ROUTING_ENABLED = lib.boolToString adaptive.enable;
         PRO_ROUTING_OBJECTIVE = adaptive.objective;
         PRO_ROUTING_MIN_WEIGHT_FRACTION = builtins.toJSON adaptive.minWeightFraction;

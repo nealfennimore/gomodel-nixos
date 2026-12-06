@@ -157,6 +157,7 @@ The example assumes that the service configuration defines the `openai`, `anthro
 | `smart.threshold` | `4` | `PRO_SMART_ROUTING_THRESHOLD` |
 | `smart.sessionTTL` | `"30m"` | `PRO_SMART_ROUTING_SESSION_TTL` |
 | `smart.kevModel` | `"decision_virtual_model"` | `PRO_SMART_ROUTING_KEV_MODEL` |
+| `smart.kevThreshold` | `0.5` | `PRO_SMART_ROUTING_KEV_THRESHOLD` |
 | `smart.kevTimeout` | `"2s"` in the gateway | `PRO_SMART_ROUTING_KEV_TIMEOUT` |
 | `adaptive.enable` | `true` | `PRO_ROUTING_ENABLED` |
 | `adaptive.objective` | `"balanced"` | `PRO_ROUTING_OBJECTIVE` |
