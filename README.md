@@ -10,6 +10,7 @@ The packaged version is 0.2.10. The pins are in `pkgs/gomodel/sources.json`.
 | --- | --- |
 | `pkgs/gomodel/package.nix` | The `gomodel` binary, built with Go 1.27, with the dashboard embedded. |
 | `pkgs/gomodel/dashboard.nix` | The Svelte admin dashboard, built with `buildNpmPackage`. |
+| `pkgs/gomodel/routing/` | The Go source of the intelligent routing build: `smartroute`, `adaptive`, and the `main` package. |
 | `pkgs/gomodel/sources.json` | The version, commit, and hashes. |
 | `pkgs/gomodel/update.sh` | The script that bumps `sources.json` to a new release. |
 | `overlays/go/overlay.nix` | Pins a newer Go 1.27 patch release than nixpkgs has. The flake applies it to `gomodel` only. |
@@ -25,6 +26,7 @@ The packaged version is 0.2.10. The pins are in `pkgs/gomodel/sources.json`.
 | `packages.<system>.gomodel` | The static binary, the same as the upstream release build. This is also `default`. |
 | `packages.<system>.gomodel-swagger` | The binary with `-tags swagger`. Set `SWAGGER_ENABLED=true` to serve `/swagger/index.html`. |
 | `packages.<system>.gomodel-plugins` | The cgo binary for Go shared-object plugins. |
+| `packages.<system>.gomodel-routing` | The gateway with intelligent routing: smart tiers decided by Kev, and adaptive target selection. The binary is also named `gomodel`. |
 | `packages.<system>.gomodel-dashboard` | The built dashboard bundle alone. |
 | `overlays.default` | Adds `gomodel` and `gomodel-plugins` to `pkgs`. The Go pin applies to these two packages only. |
 | `nixosModules.default` | The `services.gomodel` module. |
@@ -155,7 +157,7 @@ The example assumes that the service configuration defines the `openai`, `anthro
 | `smart.threshold` | `4` | `PRO_SMART_ROUTING_THRESHOLD` |
 | `smart.sessionTTL` | `"30m"` | `PRO_SMART_ROUTING_SESSION_TTL` |
 | `smart.kevModel` | `"decision_virtual_model"` | `PRO_SMART_ROUTING_KEV_MODEL` |
-| `smart.kevTimeout` | Gateway default | `PRO_SMART_ROUTING_KEV_TIMEOUT` |
+| `smart.kevTimeout` | `"2s"` in the gateway | `PRO_SMART_ROUTING_KEV_TIMEOUT` |
 | `adaptive.enable` | `true` | `PRO_ROUTING_ENABLED` |
 | `adaptive.objective` | `"balanced"` | `PRO_ROUTING_OBJECTIVE` |
 | `adaptive.minWeightFraction` | `0.05` | `PRO_ROUTING_MIN_WEIGHT_FRACTION` |
@@ -264,6 +266,72 @@ nix shell .#gomodel-plugins -c gomodel plugin build -o myplugin.so ./myplugin
 ```
 
 Then set `PLUGINS_ENABLED = "true"` and the plugin settings in the module.
+
+## Intelligent routing build
+
+The `gomodel-routing` package implements the [intelligent routing](https://gomodel.enterpilot.io/docs/pro/intelligent-routing) features of GoModel Pro from the public documentation. It does not use GoModel Pro code.
+
+### How it works
+
+The source in `pkgs/gomodel/routing/` is a `main` package that registers two extensions on the public `ext` API of GoModel. Then it starts the unchanged gateway with `run.Run`.
+
+- `smartroute` is an `ext.RequestRewriter`. It runs before model resolution and changes the `model` field of a routed alias to the easy or the hard model.
+- `adaptive` is an `ext.RouteSelector`. The gateway calls it for each virtual model with `strategy: adaptive`.
+
+A `.so` plugin cannot do this work. GoModel 0.2.10 runs plugin hooks only after routing, and it refuses a change to `model` after routing.
+
+The build copies `pkgs/gomodel/routing/` into the upstream tree as `cmd/gomodel-routing`. The code imports only modules that upstream already vendors. Thus `vendorHash` is the same for `gomodel` and `gomodel-routing`, and `update.sh` needs no change. If a GoModel release changes the `ext` API, the `gomodel-routing` build fails, and the update workflow shows the failure.
+
+### Smart tiers
+
+For each request to an alias in `smart.routes`, the gateway selects the tier in this order:
+
+1. `X-GoModel-Smart-Routing: off` skips classification. The request keeps the alias.
+2. `X-GoModel-Tier: easy` or `hard` forces the tier. The session pin does not change.
+3. An explicit reasoning request selects `hard`: `reasoning_effort` (or `reasoning.effort`) of `medium` or higher, or an Anthropic `thinking` block that is not `disabled`.
+4. A live `hard` pin for the session selects `hard`.
+5. Kev decides. The gateway sends the deterministic score, its signals, and the latest user message to the `smart.kevModel` model. A probability at or above `PRO_SMART_ROUTING_KEV_THRESHOLD` (default `0.5`) selects `hard`.
+6. If Kev fails, times out, or gives no answer, the deterministic score decides. A score at or above `smart.threshold` selects `hard`.
+
+Kev calls go through the gateway, the same as `POST /v1/decisions`. They use the user path `<request path>/extensions/smart-routing`. Set `smart.kevModel` to `"off"` to use the score only.
+
+The pin is per alias and session, escalation-only, with a sliding lifetime of `smart.sessionTTL`. The session is the one that GoModel detects. Without a session header, GoModel groups requests by their opening turn.
+
+Each routed response has the headers `X-GoModel-Pro-Tier`, `X-GoModel-Pro-Tier-Target`, and `X-GoModel-Pro-Tier-Score`. The request log records the verdict, the score signals, the Kev probability, and the fallback reason in the `smart-routing` revision detail.
+
+### Adaptive selection
+
+The selector uses power-of-two choices. It draws two targets in proportion to their weights, then it selects the target with the lower load: the latency estimate times the in-flight requests plus one.
+
+- The latency estimate is a peak-EWMA of each upstream attempt. For a stream, it is the time to stream start.
+- A `429` starts a cooldown of `adaptive.cooldownBase`. Each further trigger doubles it, up to `adaptive.cooldownMax`. A success resets the doubling.
+- A `401`, `403`, or `404` starts a cooldown of `adaptive.cooldownMax`.
+- Three `5xx` or network failures in a row start a cooldown. A client cancel does not count.
+- The `latency` objective uses latency and health. `balanced` also divides the weight by the relative price. `cost` divides it by the square of the relative price.
+- Each available target keeps at least `adaptive.minWeightFraction` of the largest weight.
+- The target that last served a session gets the `adaptive.warmCacheWeight` multiplier for `adaptive.warmCacheTTL`.
+- The gateway session pin holds while its target is healthy. A cooldown releases it.
+
+### Metrics
+
+| Metric | Labels |
+| --- | --- |
+| `gomodel_pro_smartroute_requests_total` | `route`, `tier`, `source` |
+| `gomodel_pro_smartroute_escalations_total` | `route` |
+| `gomodel_pro_smartroute_bypass_total` | `route` |
+| `gomodel_pro_smartroute_score` (histogram) | `route` |
+| `gomodel_pro_smartroute_kev_duration_seconds` (histogram) | none |
+| `gomodel_pro_smartroute_kev_probability` (histogram) | none |
+| `gomodel_pro_smartroute_kev_errors_total` | `reason` |
+| `gomodel_pro_smartroute_session_pins` | none |
+| `gomodel_pro_routing_selections_total` | `source`, `target`, `reason` |
+| `gomodel_pro_routing_declines_total` | `reason` |
+| `gomodel_pro_routing_outcomes_total` | `target`, `result` |
+| `gomodel_pro_routing_cooldowns_total` | `target`, `reason` |
+| `gomodel_pro_routing_session_affinity_total` | `outcome` (`honored`, `released`) |
+| `gomodel_pro_routing_latency_estimate_seconds` | `target` |
+
+Set `metrics.enable = true` to serve `/metrics`.
 
 ## Update to a new release
 
