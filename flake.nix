@@ -71,15 +71,23 @@
               gomodel-dashboard = pkgs.gomodel.dashboard;
             };
 
-            checks = {
-              inherit (pkgs) gomodel gomodel-routing;
-            }
-            // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-              nixos-test = import ./nixos/tests/gomodel.nix {
-                inherit pkgs;
-                nixosModule = ./nixos/module.nix;
+            checks =
+              let
+                checks = {
+                  inherit (pkgs) gomodel gomodel-routing;
+                }
+                // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+                  nixos-test = import ./nixos/tests/gomodel.nix {
+                    inherit pkgs;
+                    nixosModule = ./nixos/module.nix;
+                  };
+                };
+              in
+              checks
+              // {
+                # buzz-gate builds checks.<system>.default as its merge check.
+                default = pkgs.linkFarm "gomodel-nixos-checks" checks;
               };
-            };
 
             formatter = pkgs.nixfmt-rfc-style;
 
