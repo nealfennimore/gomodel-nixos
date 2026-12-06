@@ -97,7 +97,7 @@ buildGo127Module (finalAttrs: {
         ]
       } \
       --set-default GOTOOLCHAIN local
-  '';
+    '';
 
   doInstallCheck = true;
   installCheckPhase = ''
