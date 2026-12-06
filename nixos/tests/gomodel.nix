@@ -222,7 +222,9 @@ pkgs.testers.runNixOSTest {
 
         set_mock(kev_probability=None)
         check_tier("Find the root cause", "hard", "adaptive-chat", min_score=4)
-        check_tier("Hello", "easy", "openai/mock-model")
+        # Without a session header, GoModel groups requests by their opening
+        # turn. The header-less "Hello" session is pinned hard above.
+        check_tier("Hello", "easy", "openai/mock-model", {"X-Session-Id": "fallback-easy"})
 
     with subtest("Adaptive routing retains a healthy pin and releases a cooling target"):
         session = {"X-Session-Id": "adaptive-test"}

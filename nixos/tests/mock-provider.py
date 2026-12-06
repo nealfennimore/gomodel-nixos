@@ -12,9 +12,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def read_json(self):
+    def read_body(self):
+        # Go sends a body of unknown length chunked, without Content-Length.
+        if "chunked" in self.headers.get("Transfer-Encoding", "").lower():
+            body = b""
+            while True:
+                size = int(self.rfile.readline().split(b";")[0].strip(), 16)
+                if size == 0:
+                    while self.rfile.readline() not in (b"\r\n", b"\n", b""):
+                        pass
+                    return body
+                body += self.rfile.read(size)
+                self.rfile.readline()
         length = int(self.headers.get("Content-Length", 0))
-        return json.loads(self.rfile.read(length) or b"{}")
+        return self.rfile.read(length)
+
+    def read_json(self):
+        return json.loads(self.read_body() or b"{}")
 
     def do_GET(self):
         if self.path == "/test/state":
@@ -45,6 +59,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/systemone":
             self.server.kev_calls.append(req.get("model"))
             if req.get("model") != "mock-kev" or not req.get("questions"):
+                sys.stderr.write("invalid decision request: %s\n" % json.dumps(req))
                 return self.send_json({"error": "invalid decision request"}, 400)
             if self.server.kev_probability is None:
                 return self.send_json({"model": "mock-kev", "answers": {}})
