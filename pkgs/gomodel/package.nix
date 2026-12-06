@@ -14,6 +14,12 @@
   # (upstream `make build-plugins`). The wrapper puts Go and a C compiler on
   # PATH for `gomodel plugin build`, which must use the same toolchain.
   withPlugins ? false,
+  # Build cmd/gomodel-routing instead of cmd/gomodel: the same gateway with
+  # intelligent routing (smart tiers decided by Kev, and the adaptive route
+  # selector) registered on the public ext API. The source is ./routing; it
+  # imports only modules that upstream already vendors, so vendorHash is the
+  # same for both builds.
+  withRouting ? false,
 }:
 
 let
@@ -33,11 +39,12 @@ let
   };
 in
 buildGo127Module (finalAttrs: {
-  pname = "gomodel" + lib.optionalString withPlugins "-plugins";
+  pname =
+    "gomodel" + lib.optionalString withRouting "-routing" + lib.optionalString withPlugins "-plugins";
   inherit version src;
   inherit (sources) vendorHash;
 
-  subPackages = [ "cmd/gomodel" ];
+  subPackages = [ (if withRouting then "cmd/gomodel-routing" else "cmd/gomodel") ];
 
   env.CGO_ENABLED = if withPlugins then "1" else "0";
 
@@ -60,6 +67,10 @@ buildGo127Module (finalAttrs: {
     rm -rf "$dist"
     cp -r ${dashboard} "$dist"
     chmod -R u+w "$dist"
+  ''
+  + lib.optionalString withRouting ''
+    cp -r ${./routing} cmd/gomodel-routing
+    chmod -R u+w cmd/gomodel-routing
   '';
 
   # Same package set as upstream `make test`. The default check phase only
@@ -73,8 +84,12 @@ buildGo127Module (finalAttrs: {
 
   # `gomodel plugin build` runs `go build -buildmode=plugin` with cgo.
   allowGoReference = withPlugins;
-  postInstall = lib.optionalString withPlugins ''
-    wrapProgram $out/bin/gomodel \
+  postInstall =
+    lib.optionalString withRouting ''
+      mv $out/bin/gomodel-routing $out/bin/gomodel
+    ''
+    + lib.optionalString withPlugins ''
+      wrapProgram $out/bin/gomodel \
       --suffix PATH : ${
         lib.makeBinPath [
           go_1_27

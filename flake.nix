@@ -19,6 +19,9 @@
           inherit (final.appendOverlays [ goOverlay ]) buildGo127Module go_1_27;
         };
         gomodel-plugins = final.gomodel.override { withPlugins = true; };
+        # The gateway with intelligent routing (smart tiers and adaptive
+        # selection). See pkgs/gomodel/routing.
+        gomodel-routing = final.gomodel.override { withRouting = true; };
       };
     in
     {
@@ -63,13 +66,13 @@
           {
             packages = {
               default = pkgs.gomodel;
-              inherit (pkgs) gomodel gomodel-plugins;
+              inherit (pkgs) gomodel gomodel-plugins gomodel-routing;
               gomodel-swagger = pkgs.gomodel.override { withSwagger = true; };
               gomodel-dashboard = pkgs.gomodel.dashboard;
             };
 
             checks = {
-              inherit (pkgs) gomodel;
+              inherit (pkgs) gomodel gomodel-routing;
             }
             // nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
               nixos-test = import ./nixos/tests/gomodel.nix {
